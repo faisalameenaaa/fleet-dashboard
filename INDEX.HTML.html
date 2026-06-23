@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fleet Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f4f6f9;
+      color: #222;
+    }
+    header {
+      padding: 16px 24px;
+      background: #1f4e79;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+    .container {
+      padding: 16px 24px 40px;
+    }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    .filters label {
+      font-size: 13px;
+      font-weight: bold;
+      margin-right: 4px;
+    }
+    .filters select,
+    .filters input {
+      padding: 6px 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      font-size: 13px;
+      min-width: 150px;
+    }
+    .filters .field {
+      display: flex;
+      flex-direction: column;
+      font-size: 12px;
+    }
+    .filters .field span {
+      margin-bottom: 2px;
+      font-weight: bold;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 6px;
+      padding: 12px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .card-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #666;
+      margin-bottom: 4px;
+    }
+    .card-value {
+      font-size: 20px;
+      font-weight: bold;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      gap: 16px;
+    }
+    @media (max-width: 1100px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .charts {
+        grid-template-columns: 1fr;
+      }
+    }
+    .chart-card {
+      background: #fff;
+      border-radius: 6px;
+      padding: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .chart-card h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: #444;
+    }
+    .table-card {
+      background: #fff;
+      border-radius: 6px;
+      padding: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      max-height: 650px;
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead {
+      position: sticky;
+      top: 0;
+      background: #f0f2f5;
+      z-index: 1;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      font-weight: bold;
+      color: #555;
+      font-size: 11px;
+    }
+    tr:nth-child(even) td {
+      background: #fafbfc;
+    }
+    .status-pill {
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-size: 11px;
+      display: inline-block;
+    }
+    .status-Running {
+      background: #e6f4ea;
+      color: #137333;
+    }
+    .status-NoUser {
+      background: #fff4e5;
+      color: #b06000;
+    }
+    .status-Maintenance {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+    .status-Accident {
+      background: #e8f0fe;
+      color: #174ea6;
+    }
+    .data-bar-wrapper {
+      background: #f1f3f4;
+      border-radius: 10px;
+      height: 8px;
+      width: 100px;
+      overflow: hidden;
+    }
+    .data-bar {
+      height: 100%;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #1f4e79, #4ba3ff);
+    }
+    .search-input {
+      min-width: 260px !important;
+    }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Fleet Dashboard</h1>
+  <div style="font-size:12px;opacity:0.9;">Status · Region · Own vs Lease · Type</div>
+</header>
+
+<div class="container">
+  <div class="filters">
+    <div class="field">
+      <span>Search (Vehicle, Brand, Model, Employee, Location...)</span>
+      <input id="searchInput" class="search-input" type="text" placeholder="Type to search..." />
+    </div>
+    <div class="field">
+      <span>Region</span>
+      <select id="regionFilter">
+        <option value="">All Regions</option>
+      </select>
+    </div>
+    <div class="field">
+      <span>Status</span>
+      <select id="statusFilter">
+        <option value="">All Status</option>
+      </select>
+    </div>
+    <div class="field">
+      <span>Fleet Type (Own / Lease)</span>
+      <select id="fleetTypeFilter">
+        <option value="">All Fleet Types</option>
+      </select>
+    </div>
+    <div class="field">
+      <span>Department</span>
+      <select id="departmentFilter">
+        <option value="">All Departments</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="card-title">Total Vehicles</div>
+      <div class="card-value" id="totalVehicles">0</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Running</div>
+      <div class="card-value" id="runningCount">0</div>
+    </div>
+    <div class="card">
+      <div class="card-title">No User</div>
+      <div class="card-value" id="noUserCount">0</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Under Maintenance / Accident</div>
+      <div class="card-value" id="maintenanceCount">0</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Status distribution</h3>
+        <canvas id="statusChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Vehicles by region</h3>
+        <canvas id="regionChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Own vs Lease</h3>
+        <canvas id="ownLeaseChart"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Vehicles by type</h3>
+        <canvas id="typeChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Vehicle No</th>
+            <th>Brand</th>
+            <th>Model</th>
+            <th>Type</th>
+            <th>Fleet Type</th>
+            <th>Department</th>
+            <th>Region</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Status Bar</th>
+            <th>Employee Code</th>
+            <th>Employee Name</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // --- RAW DATA FROM YOUR SHEET ---
+  const fleetData = [
+{sr:1, vehicleNo:"1309 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Warehouse", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11000099", employeeName:"SAJEEWA KUMARA ARUMA HANDI"},
+{sr:2, vehicleNo:"2491 AJB", brand:"Mitsubishi", model:"26 Seater", type:"Passenger Van", fleetType:"Own", department:"Warehouse", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000204", employeeName:"MINAR KHAN NAZAR KHAN"},
+{sr:3, vehicleNo:"2516 ENA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:4, vehicleNo:"1311 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"South Region", location:"Khamis", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:5, vehicleNo:"8515 TZJ", brand:"Mazda", model:"3", type:"Sedan", fleetType:"Own", department:"Showroom", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11001304", employeeName:"OSAMA MOHAMMED BARQAWI"},
+{sr:6, vehicleNo:"3464 NDD", brand:"Mazda", model:"3", type:"Sedan", fleetType:"Own", department:"Showroom", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000871", employeeName:"MOHAB SAEED ABDELRAHMAN ELSAID"},
+{sr:7, vehicleNo:"7949 VKJ", brand:"Hyundai", model:"H1 Seater", type:"Passenger Van", fleetType:"Own", department:"Showroom", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000200", employeeName:"IRFAN ULLAH SALEH KHAN"},
+{sr:8, vehicleNo:"4880 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:9, vehicleNo:"4750 RAB", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Showroom", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000522", employeeName:"MUHAMMAD ALI FAZLE ALI"},
+{sr:10, vehicleNo:"1282 NBD", brand:"KIA", model:"Sportage", type:"SUV", fleetType:"Own", department:"Idle Vehicles", region:"East Region", location:"Dammam", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:11, vehicleNo:"1301 ZRD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Showroom", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000761", employeeName:"HESHAM AHMED QASEM NAJI"},
+{sr:12, vehicleNo:"1306 ZRD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"East Region", location:"Riyadh", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:13, vehicleNo:"2542 SED", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"South Region", location:"Khamis", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:14, vehicleNo:"5477 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Showroom", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000877", employeeName:"SAMI SAID MAHMOUD NUR"},
+{sr:15, vehicleNo:"3859 NZA", brand:"Toyota", model:"Hiace", type:"VAN", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Madina", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:16, vehicleNo:"6345 UUB", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Collector", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001662", employeeName:"AMMAR ABDULHAMID H ALSUBHI"},
+{sr:17, vehicleNo:"9404 UZA", brand:"Toyota", model:"Hiace", type:"VAN", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Makkah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:18, vehicleNo:"3143 KAJ", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"East Region", location:"Dammam", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:19, vehicleNo:"5834 KNJ", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Bakemate Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001678", employeeName:"BIMAL KUMAR NIRMAL JEE"},
+{sr:20, vehicleNo:"5836 KNJ", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:21, vehicleNo:"5838 KNJ", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Purchaser", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001148", employeeName:"AHMED ALSAYED AHMED IMARAH"},
+{sr:22, vehicleNo:"8312 LTD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Sales", region:"West Region", location:"Madina", status:"Running", employeeCode:"11000505", employeeName:"ABOMEDIN ABDULMONEM SALEH"},
+{sr:23, vehicleNo:"8313 LTD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"East Region", location:"Hafer Al-Batin", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:24, vehicleNo:"2217 NXD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Makkah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:25, vehicleNo:"4937 UJB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Madina", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:26, vehicleNo:"2543 SED", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001502", employeeName:"HAMADA MOHAMED FARAHAT ABOISMAIL"},
+{sr:27, vehicleNo:"1500 HRB", brand:"Toyota", model:"Hiace - Refrigerator", type:"VAN", fleetType:"Own", department:"Sales", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11001566", employeeName:"Maohmoud Mohamed Youssef"},
+{sr:28, vehicleNo:"1469 HRB", brand:"Toyota", model:"Hiace - Refrigerator", type:"VAN", fleetType:"Own", department:"Idle Vehicles", region:"North Region", location:"Tabuk", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:29, vehicleNo:"4839 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"North Region", location:"Qassim", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:30, vehicleNo:"4877 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"Central Region", location:"Riyadh", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:31, vehicleNo:"4879 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"Central Region", location:"Riyadh", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:32, vehicleNo:"4881 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"North Region", location:"Tabuk", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:33, vehicleNo:"5040 GNJ", brand:"Chervolet", model:"Impala", type:"Sedan", fleetType:"Own", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001661", employeeName:"NASHAT RASMI ABDUL FATTAH TARABAIH"},
+{sr:34, vehicleNo:"5472 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001230", employeeName:"ABDULKHALIQ MAMDOUH ADAM"},
+{sr:35, vehicleNo:"5473 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Civil Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001622", employeeName:"NISHIL BILAI"},
+{sr:36, vehicleNo:"5474 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"East Region", location:"Dammam", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:37, vehicleNo:"5475 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"ENG.ABED OFFICE", employeeName:"ENG.ABED OFFICE"},
+{sr:38, vehicleNo:"5476 LBR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:39, vehicleNo:"9136 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Project", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001021", employeeName:"AHSANULLAH MANZOOR HUSSAIN"},
+{sr:40, vehicleNo:"9134 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"Hourani", employeeName:"Hourani"},
+{sr:41, vehicleNo:"9126 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Showroom", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000602", employeeName:"ABDUL JALIL ABDUL JALIL ABDUL JALIL"},
+{sr:42, vehicleNo:"9133 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Bakemate Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001400", employeeName:"PARVEJ ALAM"},
+{sr:43, vehicleNo:"9132 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Warehouse", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001350", employeeName:"MATUQ KHALID SAEEDI"},
+{sr:44, vehicleNo:"9127 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"ENG.ABED OFFICE", employeeName:"ENG.ABED OFFICE"},
+{sr:45, vehicleNo:"7051 ZJD", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Sales", region:"North Region", location:"Tabuk", status:"Running", employeeCode:"11001573", employeeName:"HAMADA FAROUK ABD ELMONTLEB SHEHAB"},
+{sr:46, vehicleNo:"9013 DUJ", brand:"KIA", model:"Sportage", type:"SUV", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:47, vehicleNo:"5610 ZEJ", brand:"Toyota", model:"Avalon", type:"Sedan", fleetType:"Own", department:"Refrigerator Maint.", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000821", employeeName:"FREDRIK EVERT BUYS"},
+{sr:48, vehicleNo:"3407 DTB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Refrigerator Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000863", employeeName:"MUHAMMAD ISMAIL MUHAMMAD RAFIQUE"},
+{sr:49, vehicleNo:"3408 DTB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Refrigerator Maint.", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000193", employeeName:"BENFRED ABEJURO BELARMINO"},
+{sr:50, vehicleNo:"3409 DTB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Refrigerator Maint.", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001343", employeeName:"MOHAMMED FAIZAN RAFIQUE"},
+{sr:51, vehicleNo:"9166 VEB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Refrigerator Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001601", employeeName:"ROXANNE JAY LIGUTOM LABRADO"},
+{sr:52, vehicleNo:"9129 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Quality assurance", region:"West Region", location:"Jeddah (Factory)", status:"Running", employeeCode:"11001452", employeeName:"Esther Njeri Ngugi"},
+{sr:53, vehicleNo:"9167 VEB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Purchaser", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000094", employeeName:"YASIN MOHAMMED AWEL IBRAHIM"},
+{sr:54, vehicleNo:"7701 KBB", brand:"Isuzu", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Project", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000211", employeeName:"DEYAA EL DIN MOHAMED MOHAMMED IBRAHIM EL-GAMAL"},
+{sr:55, vehicleNo:"4158 TDB", brand:"Isuzu", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Project", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"ENG.ABED OFFICE", employeeName:"ENG.ABED OFFICE"},
+{sr:56, vehicleNo:"9131 ARR", brand:"Changan", model:"Alsvin", type:"Sedan", fleetType:"Own", department:"Idle Vehicles", region:"Central Region", location:"Riyadh", status:"Accident_Insurance", employeeCode:"No user", employeeName:"No user"},
+{sr:57, vehicleNo:"2744 ESA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001702", employeeName:"MOHSIN RAZA MUHAMMAD ISLAM"},
+{sr:58, vehicleNo:"1870 ZSA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000840", employeeName:"GHULAM SALEEM GHULAM RAFIQ"},
+{sr:59, vehicleNo:"2745 ESA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:60, vehicleNo:"7231 NSA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001563", employeeName:"JAN NISSAR MALIK"},
+{sr:61, vehicleNo:"1597 ZSA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000825", employeeName:"MUHAMMAD ALI SHAH MUHAMMAD"},
+{sr:62, vehicleNo:"2747 ESA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000497", employeeName:"MUHAMMAD SHARIF KHAN QAND KHAN"},
+{sr:63, vehicleNo:"4845 UJB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Warehouse", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000204", employeeName:"MINAR KHAN NAZAR KHAN"},
+{sr:64, vehicleNo:"6855 KSA", brand:"Isuzu", model:"11 Ton", type:"Truck", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001477", employeeName:"RIFAN MOHAMED HASEEN"},
+{sr:65, vehicleNo:"6854 KSA", brand:"Isuzu", model:"11 Ton", type:"Truck", fleetType:"Own", department:"Operation", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11000826", employeeName:"MUHAMMAD KHAN PARVAIZ"},
+{sr:66, vehicleNo:"5534 AXA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000742", employeeName:"ANSAR MEHMOOD MUHAMMAD RAFIQ"},
+{sr:67, vehicleNo:"5532 AXA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000886", employeeName:"ATIF ALI KHALID ALI"},
+{sr:68, vehicleNo:"5533 AXA", brand:"Volvo", model:"FH 440", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001037", employeeName:"MUHAMMAD ARSHAD MUHAMMAD AKBAR KHAN"},
+{sr:69, vehicleNo:"9685 HXA", brand:"Isuzu", model:"11 Ton", type:"Truck", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000827", employeeName:"HAROON SADIQ MUHAMMAD SADIQ"},
+{sr:70, vehicleNo:"5367 RXA", brand:"Isuzu", model:"11 Ton", type:"Truck", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001675", employeeName:"MUSHTAQ AHMAD SHAFI UR RAHMAN"},
+{sr:71, vehicleNo:"2519 ENA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:72, vehicleNo:"5239 SLA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:73, vehicleNo:"9175 LKA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:74, vehicleNo:"1638 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"Central Region", location:"Riyadh", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:75, vehicleNo:"1640 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:76, vehicleNo:"1643 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:77, vehicleNo:"5448 EVA", brand:"Isuzu", model:"Pickup - Refregiator", type:"Box-Pickup", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:78, vehicleNo:"8727 LTA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:79, vehicleNo:"4751 RAB", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"AAA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"JAHANGIR ALAM ABDUL OTAB", employeeName:"JAHANGIR ALAM ABDUL OTAB"},
+{sr:80, vehicleNo:"4939 UJB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Warehouse", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:81, vehicleNo:"2163 BTA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Qassim", status:"Running", employeeCode:"11000652", employeeName:"NAFEES DIL AHMED PAZEER"},
+{sr:82, vehicleNo:"2162 BTA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Tabuk", status:"Running", employeeCode:"11001610", employeeName:"MOHD TARIQUE ABDULKADIR SHAIKH"},
+{sr:83, vehicleNo:"4876 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"GRO", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001300", employeeName:"Hatim Mohammed Bani Sughayyir"},
+{sr:84, vehicleNo:"5425 LEA", brand:"Toyota", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Fleet", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001485", employeeName:"WAQAS AHMED MASRROR AHMED"},
+{sr:85, vehicleNo:"9015 DUJ", brand:"KIA", model:"Sportage", type:"SUV", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:86, vehicleNo:"9015 GKA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Fleet", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001106", employeeName:"ANCLETO LANDICHO GONZALES"},
+{sr:87, vehicleNo:"9557 JLA", brand:"Toyota", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Fleet", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000679", employeeName:"MOHAMED MOHAMED ABDELKARIM AHMED ABUOUF"},
+{sr:88, vehicleNo:"5835 KNJ", brand:"Toyota", model:"Yaris", type:"Sedan", fleetType:"Own", department:"Fleet", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000649", employeeName:"MOHAMED AHMED ELSAYED ELSHAZILI"},
+{sr:89, vehicleNo:"8492 LTD", brand:"KIA", model:"Sportage", type:"SUV", fleetType:"Own", department:"Fleet", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001429", employeeName:"SHAKER ALHARBI"},
+{sr:90, vehicleNo:"3410 DTB", brand:"Mahindra", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Fleet", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000189", employeeName:"EDUARDO DELA PAZ MALABANAN"},
+{sr:91, vehicleNo:"4882 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Factory", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000016", employeeName:"DILRUK SAMANSIRI SOYSA MUKUNDADURA"},
+{sr:92, vehicleNo:"4350 ELA", brand:"Mitsubishi", model:"26 Seater", type:"Passenger Van", fleetType:"Own", department:"Factory", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001676", employeeName:"ISLAM SHERYAR QAND KHAN"},
+{sr:93, vehicleNo:"9480 USA", brand:"Mitsubishi", model:"8 Ton DRY", type:"Truck", fleetType:"Own", department:"Factory", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000654", employeeName:"Alam Police Khan"},
+{sr:94, vehicleNo:"6606 TKA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Civil Maint.", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000667", employeeName:"ABDULSATTAR ABDULAZIZ"},
+{sr:95, vehicleNo:"7588 USA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Madina", status:"Running", employeeCode:"11001269", employeeName:"MOHAMMED HATIM MUSTAFA"},
+{sr:96, vehicleNo:"6216 VSA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Hafer Al-Batin", status:"Running", employeeCode:"11000093", employeeName:"Sharif Haroon"},
+{sr:97, vehicleNo:"8729 BXA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000098", employeeName:"BADER ALDEEN MOHAMMED MUHUALDEEN TAHA"},
+{sr:98, vehicleNo:"2738 XSA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001701", employeeName:"HAZRAT KAMAL NOOR HUSSAIN"},
+{sr:99, vehicleNo:"5630 NSA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:100, vehicleNo:"9673 VSA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:101, vehicleNo:"8001 TSA", brand:"Mitsubishi", model:"5 Ton - Canter", type:"Canter", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001541", employeeName:"SAWAB SHAMAL KHAN"},
+{sr:102, vehicleNo:"5037 RXA", brand:"Mitsubishi", model:"5 Ton - Canter", type:"Canter", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001677", employeeName:"Ghulam Rasool Mirza Ali"},
+{sr:103, vehicleNo:"2856 BXA", brand:"Mitsubishi", model:"11 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11000156", employeeName:"KARI MAHATO KANAHI"},
+{sr:104, vehicleNo:"5447 EVA", brand:"Isuzu", model:"Pickup - Refregiator", type:"Box-Pickup", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001562", employeeName:"AQIB ULLAH KHAN"},
+{sr:105, vehicleNo:"7718 HSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"East Region", location:"Alhassa", status:"Running", employeeCode:"11001384", employeeName:"MOHAMMAD JAHIRUL ISLAM"},
+{sr:106, vehicleNo:"2916 BXA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11000345", employeeName:"KHUSHILAL PRASAD CHAUDARY"},
+{sr:107, vehicleNo:"5856 NSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11000321", employeeName:"HARI SHARAN THAPA"},
+{sr:108, vehicleNo:"5859 SSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11001258", employeeName:"MOHAMMED YOUSIF BABIKER"},
+{sr:109, vehicleNo:"1443 JXA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Madina", status:"Running", employeeCode:"11000828", employeeName:"MASAB BABEIKR HASSAN AHMED"},
+{sr:110, vehicleNo:"8334 TSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001088", employeeName:"BABIKER KHALIL IBRAHIM ADAM"},
+{sr:111, vehicleNo:"5053 RXA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000245", employeeName:"MD MOHIUDDIN ABU AHAMMED"},
+{sr:112, vehicleNo:"2706 XSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Sakaka", status:"Running", employeeCode:"11001427", employeeName:"MOHAMED ZIYAM JINNAH"},
+{sr:113, vehicleNo:"3520 TJA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Taif", status:"Running", employeeCode:"11001658", employeeName:"SIRAJ KHAN PEHLAWAN"},
+{sr:114, vehicleNo:"8004 TSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11001699", employeeName:"NADEEM MAHMOOD"},
+{sr:115, vehicleNo:"1850 SRB", brand:"Toyota", model:"Hiace - Refrigerator", type:"VAN", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001609", employeeName:"AHMED SAEED AHMED HAKMI"},
+{sr:116, vehicleNo:"1815 SRB", brand:"Toyota", model:"Hiace - Refrigerator", type:"VAN", fleetType:"Own", department:"Delivery", region:"West Region", location:"Makkah", status:"Running", employeeCode:"11000255", employeeName:"AHMED AASHEQ UZZAMAN QADER HUSSIN"},
+{sr:117, vehicleNo:"1806 HXA", brand:"Mitsubishi", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11000868", employeeName:"UMAIR AHMAD ASHFAQ AHMAD"},
+{sr:118, vehicleNo:"9027 SRA", brand:"Hino", model:"3 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Hail", status:"Running", employeeCode:"11001074", employeeName:"MOHAMED HASSAN OMER ELAWAD"},
+{sr:119, vehicleNo:"8502 DXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001700", employeeName:"ABDUL MANAN KHEL"},
+{sr:120, vehicleNo:"6430 RRA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Taif", status:"Running", employeeCode:"11000139", employeeName:"Umar Rahman"},
+{sr:121, vehicleNo:"3364 BXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"South Region", location:"Khamis", status:"Running", employeeCode:"11000641", employeeName:"Latifur Saifoor"},
+{sr:122, vehicleNo:"2249 BXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11001081", employeeName:"ELSADIG YAHYA SUUMAN ADAM"},
+{sr:123, vehicleNo:"5263 BXA", brand:"Hino", model:"3 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11000244", employeeName:"JAHANGIR HOMAON KABIR K"},
+{sr:124, vehicleNo:"4393 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001072", employeeName:"MUHAMMAD IRFAN MUHAMMAD SADIQ"},
+{sr:125, vehicleNo:"4394 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000409", employeeName:"JUMAD BN JAMIN RASEMAN"},
+{sr:126, vehicleNo:"7770 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000678", employeeName:"ABDALLA MIRGANI MOHAMED AHMED"},
+{sr:127, vehicleNo:"7775 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001077", employeeName:"SALEH ELTAYEB ELSHAIKH IBRAHIM"},
+{sr:128, vehicleNo:"7769 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000640", employeeName:"SARIPUL MOFIZ ISLAM ULLAH"},
+{sr:129, vehicleNo:"7771 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001105", employeeName:"AMAAN ALLAH CHAMANAY"},
+{sr:130, vehicleNo:"7772 AXA", brand:"Hino", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Sakaka", status:"Running", employeeCode:"11001691", employeeName:"WASEEM ISMAIL"},
+{sr:131, vehicleNo:"7862 BXA", brand:"Isuzu", model:"3 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:132, vehicleNo:"5850 AXA", brand:"Isuzu", model:"3 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:133, vehicleNo:"2707 XSA", brand:"Isuzu", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"North Region", location:"Sakaka", status:"Running", employeeCode:"11001426", employeeName:"NADESAN SEENITHAMBI THAYAKARAN"},
+{sr:134, vehicleNo:"2541 SED", brand:"Hyundai", model:"Accent", type:"Sedan", fleetType:"Own", department:"Collector", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000680", employeeName:"ABDULLAH YAHIA MOHAMED DIRAB"},
+{sr:135, vehicleNo:"1641 HBB", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:136, vehicleNo:"4883 GLD", brand:"Hyundai", model:"Elantra", type:"Sedan", fleetType:"Own", department:"Collector", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001110", employeeName:"ABDULQADER AIDAROUS A ALAIDAROUS"},
+{sr:137, vehicleNo:"1040 ZEB", brand:"Toyota", model:"Corolla", type:"Sedan", fleetType:"Own", department:"Civil Maint.", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000893", employeeName:"MUHAMMAD MUHAMMAD S. BILAL SHAMSI"},
+{sr:138, vehicleNo:"6543 BLA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Civil Maint.", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:139, vehicleNo:"4547 TDB", brand:"Isuzu", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Civil Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000823", employeeName:"NAMEEM FAZAL FAZAL KARIM"},
+{sr:140, vehicleNo:"6620 BLA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Civil Maint.", region:"Central Region", location:"Riyadh", status:"Under Maintenance", employeeCode:"11000667", employeeName:"ABDULSATTAR ABDULAZIZ"},
+{sr:141, vehicleNo:"1870 SGR", brand:"Jeep", model:"Cherokee", type:"SUV", fleetType:"Own", department:"CEO", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"MOHANAD AHMED ABED", employeeName:"MOHANAD AHMED ABED"},
+{sr:142, vehicleNo:"1698 LVA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Civil Maint.", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:143, vehicleNo:"5670 NLA", brand:"Isuzu", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Bakemate Maint.", region:"West Region", location:"Jeddah", status:"Under Maintenance", employeeCode:"No user", employeeName:"No user"},
+{sr:144, vehicleNo:"1653 RAS", brand:"KIA", model:"Carens", type:"SUV", fleetType:"Own", department:"Bakemate Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000034", employeeName:"KHAJA MUBASHIR UDDIN"},
+{sr:145, vehicleNo:"7523 AHA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Bakemate Maint.", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000717", employeeName:"MUHAMMAD USMAN MUHAMMAD ZAHEER AHMAD"},
+{sr:146, vehicleNo:"8396 NXR", brand:"Hyundai", model:"Tucson", type:"SUV", fleetType:"Own", department:"AAA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"JAHANGIR ALAM ABDUL OTAB", employeeName:"JAHANGIR ALAM ABDUL OTAB"},
+{sr:147, vehicleNo:"9659 UZA", brand:"Dihatsu", model:"Gran Max", type:"Mini Van", fleetType:"Own", department:"Idle Vehicles", region:"West Region", location:"Jeddah", status:"No User (Running Condition)", employeeCode:"Eng.ABED", employeeName:"No user"},
+{sr:148, vehicleNo:"1697 LVA", brand:"Mitsubishi", model:"Pickup", type:"Pickup", fleetType:"Own", department:"Idle Vehicles", region:"Central Region", location:"Riyadh", status:"No User (Running Condition)", employeeCode:"No user", employeeName:"No user"},
+{sr:149, vehicleNo:"1484 GRB", brand:"Isuzu", model:"Pickup", type:"Pickup", fleetType:"Own", department:"AAA", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"1025", employeeName:"NAZAR ABDEL MUTAAAL MUSA"},
+{sr:150, vehicleNo:"3465 NDD", brand:"Mazda", model:"3", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"CHRISTOPER CANALES DUNAY", employeeName:"CHRISTOPER CANALES DUNAY"},
+{sr:151, vehicleNo:"848 BAE", brand:"Land Rover", model:"Wagon", type:"SUV", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"Eng.ABED", employeeName:"SALMAN AHMED ABED"},
+{sr:152, vehicleNo:"3703 GSR", brand:"Lexus", model:"LS 500", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"SAUD AHMAD ABED", employeeName:"SAUD AHMAD ABED"},
+{sr:153, vehicleNo:"6348 JAS", brand:"Hyundai", model:"Azera", type:"Sedan", fleetType:"Own", department:"AAA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"Eng.ABED", employeeName:"Eng.ABED"},
+{sr:154, vehicleNo:"8907 TZJ", brand:"Mazda", model:"6", type:"Sedan", fleetType:"Own", department:"AAA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"Eng.ABED", employeeName:"Eng.ABED"},
+{sr:155, vehicleNo:"6266 LLD", brand:"KIA", model:"Rio", type:"Sedan", fleetType:"Own", department:"AAA", region:"West Region", location:"Owner Private Cars", status:"Running", employeeCode:"MOHANAD AHMED ABED", employeeName:"MOHANAD AHMED ABED"},
+{sr:156, vehicleNo:"9416 XRR", brand:"GMC", model:"Yukon", type:"SUV", fleetType:"Own", department:"AAA", region:"West Region", location:"Owner Private Cars", status:"Running", employeeCode:"MOHANAD AHMED ABED", employeeName:"MOHANAD AHMED ABED"},
+{sr:157, vehicleNo:"5925 DEM", brand:"Mercedes", model:"G Class", type:"SUV", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"SAUD AHMAD ABED", employeeName:"SAUD AHMAD ABED"},
+{sr:158, vehicleNo:"9315 DND", brand:"Porcshe", model:"Cayenne", type:"SUV", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"SAUD AHMAD ABED", employeeName:"SAUD AHMAD ABED"},
+{sr:159, vehicleNo:"3332 ZED", brand:"BMW", model:"7- Series 730IL", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"ENG.ABED OFFICE", employeeName:"ENG.ABED OFFICE"},
+{sr:160, vehicleNo:"4792 SAD", brand:"Mercedes", model:"400 S Class", type:"Sedan", fleetType:"Own", department:"AAA", region:"Central Region", location:"Owner Private Cars", status:"Running", employeeCode:"ENG.ABED OFFICE", employeeName:"ENG.ABED OFFICE"},
+{sr:161, vehicleNo:"9258 LBB", brand:"Toyota", model:"Hiace - seater", type:"Passenger Van", fleetType:"Own", department:"Warehouse", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000702", employeeName:"RALPH CASALLAS"},
+{sr:162, vehicleNo:"4863 ETA", brand:"Volvo", model:"FH 460", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000077", employeeName:"MUHAMMAD HANIF MUHAMMAD AZAM"},
+{sr:163, vehicleNo:"4864 ETA", brand:"Volvo", model:"FH 460", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000239", employeeName:"SHOUKAT DOST MUHAMMAD"},
+{sr:164, vehicleNo:"4865 ETA", brand:"Volvo", model:"FH 460", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001112", employeeName:"AWAIS KHALID MAHMOOD KHALID MAHMOOD"},
+{sr:165, vehicleNo:"4866 ETA", brand:"Volvo", model:"FH 460", type:"Trailer", fleetType:"Own", department:"Operation", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000993", employeeName:"ARSALAN RUKAN KHAN ZAMAN"},
+{sr:166, vehicleNo:"7115 GTA", brand:"HINO", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001083", employeeName:"ALFADOL HASSAN ABDELAZIZ HAG AHMED"},
+{sr:167, vehicleNo:"7116 GTA", brand:"HINO", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"HORECA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001398", employeeName:"MUHAMMAD ISLAM INAM"},
+{sr:168, vehicleNo:"7117 GTA", brand:"HINO", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"HORECA", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001079", employeeName:"KHALID HASSAN YOUSIF ABDELBAGI"},
+{sr:169, vehicleNo:"7118 GTA", brand:"HINO", model:"5 Ton", type:"Medium Truck-Dyna", fleetType:"Own", department:"Delivery", region:"West Region", location:"Jeaddah", status:"Running", employeeCode:"11000783", employeeName:"SADDAM HUSEN"},
+{sr:170, vehicleNo:"8467 LJS", brand:"Ford", model:"Ford Everset", type:"SUV", fleetType:"Lease", department:"CEO", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"-", employeeName:"Mohanad Abed"},
+{sr:171, vehicleNo:"7089 ABS", brand:"Hyundai", model:"Creta", type:"SUV", fleetType:"Lease", department:"Showroom", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001698", employeeName:"MOHAMMAD YAQUB MOHAMMAD ALAQRA"},
+{sr:172, vehicleNo:"2894 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11001655", employeeName:"Ahmed Mohammed Abdelrahman Koura"},
+{sr:173, vehicleNo:"2892 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000865", employeeName:"ELZAWAWY MOHAMED KAMEL MOHAMAED"},
+{sr:174, vehicleNo:"2889 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Taif", status:"Running", employeeCode:"11001559", employeeName:"MOHAMMED ADEL MOHAMMAD ISMAIL"},
+{sr:175, vehicleNo:"2896 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000045", employeeName:"MAHER SALEH YAHYA ALARRAMI"},
+{sr:176, vehicleNo:"2893 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11001251", employeeName:"FAREED KHALED FAREED ALMAKAHLEH"},
+{sr:177, vehicleNo:"2900 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"South Region", location:"Khamis Mushait", status:"Running", employeeCode:"11001486", employeeName:"Hossam Gamal Younes"},
+{sr:178, vehicleNo:"2890 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"South Region", location:"Khamis Mushait", status:"Running", employeeCode:"11001654", employeeName:"Mohamed Mohamed Abdlwahab"},
+{sr:179, vehicleNo:"2902 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11001494", employeeName:"Mahmoud Hussein Elshamy"},
+{sr:180, vehicleNo:"2886 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11001246", employeeName:"AHMED OMER ALHUSSAIN"},
+{sr:181, vehicleNo:"2895 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11000177", employeeName:"SUGANDHARAJ SUNDARAN"},
+{sr:182, vehicleNo:"2891 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"North Region", location:"Sakakah", status:"Running", employeeCode:"11000182", employeeName:"Mohamed Elrashed Balla"},
+{sr:183, vehicleNo:"2898 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001433", employeeName:"Mahmoud Mohmmed Hassan"},
+{sr:184, vehicleNo:"2903 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000849", employeeName:"MASOUD EISSAWY MAHMOUD BASIOUNY"},
+{sr:185, vehicleNo:"2904 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001583", employeeName:"Mousa Adbelrahman Ifteha"},
+{sr:186, vehicleNo:"2901 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Madinah", status:"Running", employeeCode:"11000171", employeeName:"GAREEB ALLA ALI MOHAMED YOUSIF"},
+{sr:187, vehicleNo:"2899 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Makkah", status:"Running", employeeCode:"11000087", employeeName:"AREF MOHAMMED SEDDIQ SULTAN AHMAD"},
+{sr:188, vehicleNo:"2897 VJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"North Region", location:"Hail", status:"Running", employeeCode:"11001455", employeeName:"MOHAMMAD MUSTAFA YAHIA"},
+{sr:189, vehicleNo:"3552 VRS", brand:"Hyundai", model:"Creta", type:"SUV", fleetType:"Lease", department:"Sales", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11000521", employeeName:"MOHAMED MAGDY EMAM"},
+{sr:190, vehicleNo:"6638 LZR", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000305", employeeName:"MUKHTAR AHMED MOHAMMED"},
+{sr:191, vehicleNo:"9216 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"East Region", location:"Dammam", status:"Running", employeeCode:"11000401", employeeName:"IMTIAZ HASHMI IMAM"},
+{sr:192, vehicleNo:"9218 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000653", employeeName:"MOHAMED MLEEGY HASHEM MAGDY ELSAYED"},
+{sr:193, vehicleNo:"3554 VRS", brand:"Hyundai", model:"Creta", type:"SUV", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000859", employeeName:"KHALID MOHAMED SHIBL IBRAHIM"},
+{sr:194, vehicleNo:"6881 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"South Region", location:"Khamis Mushait", status:"Running", employeeCode:"11000357", employeeName:"AMMAR ELRAYAH MUSAAD ELRAYAH"},
+{sr:195, vehicleNo:"4865 ERS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"East Region", location:"Al Hassa", status:"Running", employeeCode:"11000866", employeeName:"MOHAMED HAMED AMEIN EBEID HASSAN"},
+{sr:196, vehicleNo:"9219 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"South Region", location:"Khamis Mushait", status:"Running", employeeCode:"11000383", employeeName:"AMIR HAROUN ZAKRIA ISMAIL"},
+{sr:197, vehicleNo:"6866 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001593", employeeName:"SAMEH MOHAMED ALI ABOUHEDIBA"},
+{sr:198, vehicleNo:"4866 ERS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"East Region", location:"Hafer Al-Batin", status:"Running", employeeCode:"11000176", employeeName:"DILEEP KUMAR SANKARAN NAIR"},
+{sr:199, vehicleNo:"6876 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11000382", employeeName:"ABAZAR ABBAS HAMZA OMER"},
+{sr:200, vehicleNo:"9220 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"North Region", location:"Tabuk", status:"Running", employeeCode:"11000047", employeeName:"HAIDER MOHAMMAD ABDUL HAMEED MOHAMMAD"},
+{sr:201, vehicleNo:"3277 THR", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"Central Region", location:"Riyadh", status:"Running", employeeCode:"11001631", employeeName:"MOHAMED FOUAD ABDELWAHAB DARWISH"},
+{sr:202, vehicleNo:"6878 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000698", employeeName:"DESEMER LAZO ENRIQUEZ"},
+{sr:203, vehicleNo:"6880 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000161", employeeName:"AL RASHEED MOHAMMED OTHMAN AL HASSAN"},
+{sr:204, vehicleNo:"6879 SJS", brand:"Toyota", model:"YARIS", type:"Sedan", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000918", employeeName:"MOHCENE MOUICI"},
+{sr:205, vehicleNo:"9223 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"North Region", location:"Qassim", status:"Running", employeeCode:"11000449", employeeName:"AHMED ANWER ELSAID GOHA"},
+{sr:206, vehicleNo:"9226 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11001672", employeeName:"RAFIK MOHAMED LOUSSAIEF"},
+{sr:207, vehicleNo:"9221 HRS", brand:"Kia", model:"Sonnet", type:"SUV", fleetType:"Lease", department:"Sales", region:"West Region", location:"Madinah", status:"Running", employeeCode:"11000864", employeeName:"MOMEN NABIL IBRAHIM MOHAMED"},
+{sr:208, vehicleNo:"3556 VRS", brand:"Hyundai", model:"Creta", type:"SUV", fleetType:"Lease", department:"Showroom", region:"West Region", location:"Jeddah", status:"Running", employeeCode:"11000945", employeeName:"AHMED MOHAMED ANWAR ATIA"}
+
+
+    // --- CONTINUE: all remaining rows from your sheet, same structure ---
+    // For brevity here, but in your real file paste all 208 rows exactly as above.
+  ];
+
+  // --- HELPER: normalize status into categories for color + bar ---
+  function getStatusCategory(status) {
+    if (!status) return "Other";
+    if (status === "Running") return "Running";
+    if (status === "Accident_Insurance") return "Accident";
+    if (status.indexOf("Under Maintenance") !== -1) return "Maintenance";
+    if (status.indexOf("No User") !== -1) return "NoUser";
+    return "Other";
+  }
+
+  function getStatusBarWidth(status) {
+    const cat = getStatusCategory(status);
+    if (cat === "Running") return 100;
+    if (cat === "NoUser") return 70;
+    if (cat === "Maintenance") return 50;
+    if (cat === "Accident") return 40;
+    return 30;
+  }
+
+  // --- POPULATE FILTERS ---
+  const regionFilter = document.getElementById("regionFilter");
+  const statusFilter = document.getElementById("statusFilter");
+  const fleetTypeFilter = document.getElementById("fleetTypeFilter");
+  const departmentFilter = document.getElementById("departmentFilter");
+  const searchInput = document.getElementById("searchInput");
+  const tableBody = document.getElementById("tableBody");
+
+  function uniqueValues(key) {
+    return Array.from(new Set(fleetData.map(d => d[key]).filter(Boolean))).sort();
+  }
+
+  function fillSelect(select, values) {
+    values.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = v;
+      opt.textContent = v;
+      select.appendChild(opt);
+    });
+  }
+
+  fillSelect(regionFilter, uniqueValues("region"));
+  fillSelect(statusFilter, Array.from(new Set(fleetData.map(d => d.status))).sort());
+  fillSelect(fleetTypeFilter, uniqueValues("fleetType"));
+  fillSelect(departmentFilter, uniqueValues("department"));
+
+  // --- TABLE RENDERING ---
+  function renderTable(data) {
+    tableBody.innerHTML = "";
+    data.forEach((row, idx) => {
+      const tr = document.createElement("tr");
+
+      const statusCat = getStatusCategory(row.status);
+      let statusClass = "";
+      if (statusCat === "Running") statusClass = "status-Running";
+      else if (statusCat === "NoUser") statusClass = "status-NoUser";
+      else if (statusCat === "Maintenance") statusClass = "status-Maintenance";
+      else if (statusCat === "Accident") statusClass = "status-Accident";
+
+      tr.innerHTML = `
+        <td>${idx + 1}</td>
+        <td>${row.vehicleNo}</td>
+        <td>${row.brand}</td>
+        <td>${row.model}</td>
+        <td>${row.type}</td>
+        <td>${row.fleetType}</td>
+        <td>${row.department}</td>
+        <td>${row.region}</td>
+        <td>${row.location}</td>
+        <td><span class="status-pill ${statusClass}">${row.status}</span></td>
+        <td>
+          <div class="data-bar-wrapper">
+            <div class="data-bar" style="width:${getStatusBarWidth(row.status)}%;"></div>
+          </div>
+        </td>
+        <td>${row.employeeCode}</td>
+        <td>${row.employeeName}</td>
+      `;
+      tableBody.appendChild(tr);
+    });
+  }
+
+  // --- FILTER + SEARCH ---
+  function applyFilters() {
+    const regionVal = regionFilter.value;
+    const statusVal = statusFilter.value;
+    const fleetVal = fleetTypeFilter.value;
+    const deptVal = departmentFilter.value;
+    const searchVal = searchInput.value.trim().toLowerCase();
+
+    const filtered = fleetData.filter(d => {
+      if (regionVal && d.region !== regionVal) return false;
+      if (statusVal && d.status !== statusVal) return false;
+      if (fleetVal && d.fleetType !== fleetVal) return false;
+      if (deptVal && d.department !== deptVal) return false;
+
+      if (searchVal) {
+        const text = [
+          d.vehicleNo, d.brand, d.model, d.type, d.fleetType,
+          d.department, d.region, d.location, d.status,
+          d.employeeCode, d.employeeName
+        ].join(" ").toLowerCase();
+        if (!text.includes(searchVal)) return false;
+      }
+      return true;
+    });
+
+    renderTable(filtered);
+    updateSummaryCards(filtered);
+    updateCharts(filtered);
+  }
+
+  regionFilter.addEventListener("change", applyFilters);
+  statusFilter.addEventListener("change", applyFilters);
+  fleetTypeFilter.addEventListener("change", applyFilters);
+  departmentFilter.addEventListener("change", applyFilters);
+  searchInput.addEventListener("input", applyFilters);
+
+  // --- SUMMARY CARDS ---
+  const totalVehiclesEl = document.getElementById("totalVehicles");
+  const runningCountEl = document.getElementById("runningCount");
+  const noUserCountEl = document.getElementById("noUserCount");
+  const maintenanceCountEl = document.getElementById("maintenanceCount");
+
+  function updateSummaryCards(data) {
+    totalVehiclesEl.textContent = data.length;
+    runningCountEl.textContent = data.filter(d => getStatusCategory(d.status) === "Running").length;
+    noUserCountEl.textContent = data.filter(d => getStatusCategory(d.status) === "NoUser").length;
+    maintenanceCountEl.textContent = data.filter(d => {
+      const c = getStatusCategory(d.status);
+      return c === "Maintenance" || c === "Accident";
+    }).length;
+  }
+
+  // --- CHARTS ---
+  const statusCtx = document.getElementById("statusChart").getContext("2d");
+  const regionCtx = document.getElementById("regionChart").getContext("2d");
+  const ownLeaseCtx = document.getElementById("ownLeaseChart").getContext("2d");
+  const typeCtx = document.getElementById("typeChart").getContext("2d");
+
+  let statusChart, regionChart, ownLeaseChart, typeChart;
+
+  function buildCounts(data, key) {
+    const map = {};
+    data.forEach(d => {
+      const k = d[key] || "Unknown";
+      map[k] = (map[k] || 0) + 1;
+    });
+    const labels = Object.keys(map);
+    const values = labels.map(l => map[l]);
+    return { labels, values };
+  }
+
+  function buildStatusCounts(data) {
+    const map = {};
+    data.forEach(d => {
+      const cat = getStatusCategory(d.status);
+      map[cat] = (map[cat] || 0) + 1;
+    });
+    const labelMap = {
+      Running: "Running",
+      NoUser: "No User",
+      Maintenance: "Under Maintenance",
+      Accident: "Accident / Insurance",
+      Other: "Other"
+    };
+    const labels = Object.keys(map).map(k => labelMap[k] || k);
+    const values = Object.keys(map).map(k => map[k]);
+    return { labels, values };
+  }
+
+  function buildOwnLeaseCounts(data) {
+    const map = { Own: 0, Lease: 0 };
+    data.forEach(d => {
+      if (d.fleetType === "Own") map.Own++;
+      else if (d.fleetType === "Lease") map.Lease++;
+    });
+    return { labels: ["Own", "Lease"], values: [map.Own, map.Lease] };
+  }
+
+  function updateCharts(data) {
+    const statusData = buildStatusCounts(data);
+    const regionData = buildCounts(data, "region");
+    const ownLeaseData = buildOwnLeaseCounts(data);
+    const typeData = buildCounts(data, "type");
+
+    if (statusChart) statusChart.destroy();
+    if (regionChart) regionChart.destroy();
+    if (ownLeaseChart) ownLeaseChart.destroy();
+    if (typeChart) typeChart.destroy();
+
+    statusChart = new Chart(statusCtx, {
+      type: "bar",
+      data: {
+        labels: statusData.labels,
+        datasets: [{
+          label: "Vehicles",
+          data: statusData.values,
+          backgroundColor: ["#1f77b4","#ff7f0e","#d62728","#9467bd","#8c564b"]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision:0 } } }
+      }
+    });
+
+    regionChart = new Chart(regionCtx, {
+      type: "bar",
+      data: {
+        labels: regionData.labels,
+        datasets: [{
+          label: "Vehicles",
+          data: regionData.values,
+          backgroundColor: "#2ca02c"
+        }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision:0 } } }
+      }
+    });
+
+    ownLeaseChart = new Chart(ownLeaseCtx, {
+      type: "doughnut",
+      data: {
+        labels: ownLeaseData.labels,
+        datasets: [{
+          data: ownLeaseData.values,
+          backgroundColor: ["#1f4e79","#ffbb54"]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+
+    typeChart = new Chart(typeCtx, {
+      type: "pie",
+      data: {
+        labels: typeData.labels,
+        datasets: [{
+          data: typeData.values,
+          backgroundColor: ["#17becf","#bcbd22","#7f7f7f","#e377c2","#8c564b","#1f77b4"]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: "bottom" } }
+      }
+    });
+  }
+
+  // --- INITIAL LOAD ---
+  renderTable(fleetData);
+  updateSummaryCards(fleetData);
+  updateCharts(fleetData);
+</script>
+</body>
+</html>
